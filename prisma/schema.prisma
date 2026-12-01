@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ReviewStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model Installation {
+  id           Int      @id
+  accountLogin String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  reviews      Review[]
+}
+
+model GithubUser {
+  id                       Int            @id
+  login                    String
+  avatarUrl                String?
+  accessibleRepositories   String[]       @default([])
+  repositoriesSyncedAt     DateTime?
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+  sessions                 GithubSession[]
+}
+
+model GithubSession {
+  id                       String     @id @default(cuid())
+  tokenHash                String     @unique
+  userId                   Int
+  accessTokenEncrypted     String
+  refreshTokenEncrypted    String?
+  accessTokenExpiresAt     DateTime?
+  refreshTokenExpiresAt    DateTime?
+  expiresAt                DateTime
+  createdAt                DateTime   @default(now())
+  user                     GithubUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Review {
+  id             String       @id @default(cuid())
+  installationId Int
+  repository     String
+  pullNumber     Int
+  headSha        String
+  status         ReviewStatus @default(PROCESSING)
+  summary        String?
+  error          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  installation   Installation @relation(fields: [installationId], references: [id])
+  findings       Finding[]
+  tokenUsage     TokenUsage[]
+  feedback       Feedback[]
+
+  @@unique([repository, pullNumber, headSha])
+  @@index([installationId, createdAt])
+}
+
+model Finding {
+  id         String     @id @default(cuid())
+  reviewId   String
+  filePath   String
+  line       Int
+  category   String
+  severity   String
+  confidence Float
+  title      String
+  body       String
+  suggestion String?
+  createdAt  DateTime   @default(now())
+  review     Review     @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  feedback   Feedback[]
+
+  @@index([reviewId, filePath, line])
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  reviewId  String
+  findingId String?
+  helpful   Boolean
+  comment   String?
+  createdAt DateTime @default(now())
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  finding   Finding? @relation(fields: [findingId], references: [id], onDelete: SetNull)
+
+  @@index([reviewId])
+}
+
+model TokenUsage {
+  id               String   @id @default(cuid())
+  reviewId         String
+  provider         String
+  model            String
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  estimatedCostUsd Float?
+  createdAt        DateTime @default(now())
+  review           Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+}
