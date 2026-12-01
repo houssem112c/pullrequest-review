@@ -82,10 +82,11 @@ export class GithubAuthController {
   private cookieOptions(path: string) {
     const isRender = this.config.get<string>('RENDER') === 'true';
     const isProduction = this.config.get<string>('NODE_ENV') === 'production';
-    const sameSite = this.config.get<string>('COOKIE_SAME_SITE', 'lax').toLowerCase();
+    const defaultSameSite = isRender || isProduction ? 'none' : 'lax';
+    const sameSite = this.config.get<string>('COOKIE_SAME_SITE', defaultSameSite).toLowerCase();
     return {
       httpOnly: true,
-      secure: isRender || isProduction,
+      secure: isRender || isProduction || sameSite === 'none',
       sameSite: (sameSite === 'none' ? 'none' : 'lax') as 'none' | 'lax',
       path
     };
